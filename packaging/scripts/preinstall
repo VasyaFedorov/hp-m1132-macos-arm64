@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+id=local.laserjet.m1132.usb
+base=/Library/Printers/LaserJetM1132
+agent=/Library/LaunchAgents/local.laserjet.m1132.scan.plist
+app='/Applications/Сканер HP M1132.app'
+ppd=/etc/cups/ppd/HP_LaserJet_M1132_USB.ppd
+
+[ "${3:-/}" = / ] && [ "$(uname -m)" = arm64 ] || {
+    echo 'Установите пакет на текущий системный том Mac с Apple Silicon.' >&2
+    exit 1
+}
+owns_previous=false
+if pkgutil --pkg-info "$id" >/dev/null 2>&1; then owns_previous=true; fi
+# A first installation interrupted during postinstall may already own the payload.
+if [ ! -L "$base" ] && [ -f "$base/package-id" ] && [ ! -L "$base/package-id" ] &&
+   [ "$(stat -f %u "$base/package-id")" = 0 ] && [ "$(cat "$base/package-id")" = "$id" ]; then
+    owns_previous=true
+fi
+for path in "$base" "$agent"; do
+    if [ -L "$path" ] || { [ -e "$path" ] && [ "$owns_previous" = false ]; }; then
+        echo "Конфликт с существующим путём: $path" >&2
+        exit 1
+    fi
+done
+if [ -e "$app" ] || [ -L "$app" ]; then
+    if [ "$owns_previous" = false ] || [ "$(readlink "$app")" != "$base/${app##*/}" ]; then
+        echo "Путь приложения уже используется: $app" >&2
+        exit 1
+    fi
+fi
+if lpstat -p HP_LaserJet_M1132_USB >/dev/null 2>&1; then
+    if [ "$owns_previous" = false ] || ! grep -Fq "$base/rastertozjs" "$ppd"; then
+        echo 'Имя HP_LaserJet_M1132_USB занято другой очередью.' >&2
+        exit 1
+    fi
+fi

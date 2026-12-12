@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+base=/Library/Printers/LaserJetM1132
+queue=HP_LaserJet_M1132_USB
+label=local.laserjet.m1132.scan
+generic='usb://Hewlett-Packard/HP%20LaserJet%20Professional%20M1132%20MFP'
+
+# Install a Finder entry and a launchd configuration from the owned payload.
+app='Сканер HP M1132.app'
+if [ ! -L "/Applications/$app" ]; then ln -s "$base/$app" "/Applications/$app"; fi
+install -o root -g wheel -m 644 "$base/$label.plist" "/Library/LaunchAgents/$label.plist"
+cupstestppd -q "$base/M1132.ppd"
+
+# Reuse the USB serial on reinstall, even while the device is unplugged.
+uri=$(lpstat -v "$queue" 2>/dev/null | awk '{print $NF}')
+case "$uri" in
+    "$generic"|"$generic"\?*) ;;
+    *) uri=$(/usr/libexec/cups/backend/usb | awk -v prefix="$generic" '$1=="direct" && ($2==prefix || index($2,prefix "?")==1) {print $2; exit}')
+       uri=${uri:-$generic} ;;
+esac
+lpadmin -p "$queue" -E -v "$uri" -P "$base/M1132.ppd" \
+    -D 'HP LaserJet M1132 (USB)' -o printer-is-shared=false \
+    -o printer-error-policy=retry-job
+lpstat -p "$queue"
+
+# launchd loads this LaunchAgent for future Aqua sessions, including after boot.
+uid=$(stat -f %u /dev/console)
+if [ "$uid" -gt 0 ] && launchctl print "gui/$uid" >/dev/null 2>&1; then
+    if launchctl print "gui/$uid/$label" >/dev/null 2>&1; then
+        launchctl bootout "gui/$uid/$label" || echo "Служба предыдущего сеанса уже завершается." >&2
+    fi
+    if ! launchctl bootstrap "gui/$uid" "/Library/LaunchAgents/$label.plist"; then
+        echo 'Автозапуск установлен. При следующем входе launchd загрузит службу сканера.' >&2
+    fi
+fi

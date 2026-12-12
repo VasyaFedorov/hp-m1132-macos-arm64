@@ -1,0 +1,9 @@
+test "$(/usr/bin/lipo -archs build/rastertozjs)" = arm64
+/usr/bin/codesign --verify --strict build/rastertozjs
+/usr/bin/cupstestppd -I filters build/HP_LaserJet_M1132_USB.ppd
+build/HP_LaserJet_M1132_USB.ppd: PASS
+python3 tools/check.py build/rastertozjs build/HP_LaserJet_M1132_USB.ppd build/decode_jbig
+PASS PDF → CUPS Raster → ZjStream and JBIG, collated and uncollated copies
+PASS manual duplex, long and short edges, odd and even documents, repeat sets and separate passes
+PASS 13 paper sizes, thick media, density, toner saving and four orientation settings
+PASS truncated raster is rejected before emitting ZjStream

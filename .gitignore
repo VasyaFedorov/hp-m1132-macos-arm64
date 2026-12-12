@@ -1,0 +1,17 @@
+.DS_Store
+._*
+__pycache__/
+build.noindex/
+*.py[cod]
+
+/dist/
+/print/build/
+/scan/bin/
+/integration/build/
+
+/evidence/*
+!/evidence/README.md
+!/evidence/duplex-binding.pdf
+!/evidence/duplex-binding-bottom-feed.pdf
+!/evidence/print-check.txt
+!/evidence/test-print-A4.pdf
